@@ -306,12 +306,15 @@ impl Context {
 
     /// Scrolls to the link or tag `id` of the paragraph at `node`, else to the node.
     pub(super) fn reveal_link_or_node(&mut self, id: Id, node: u32) {
-        let link = match self.elements[node as usize] {
-            Content::Rich { .. } => self.rects.get(&id).map(|&(_, full)| full),
-            _ => None,
-        };
-        let rect = link.unwrap_or(self.tree.nodes[node as usize].rect);
+        let rect = self.focus_rect(id, node).unwrap_or(self.tree.nodes[node as usize].rect);
         self.reveal_rect(node, rect);
+    }
+
+    pub(super) fn focus_rect(&self, id: Id, node: u32) -> Option<Rect> {
+        match self.elements[node as usize] {
+            Content::Rich { .. } => self.rects.get(&id).map(|&(_, full)| full),
+            _ => Some(self.tree.nodes[node as usize].rect),
+        }
     }
 
     /// The box inside the padding of `node`.

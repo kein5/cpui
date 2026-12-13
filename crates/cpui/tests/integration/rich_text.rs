@@ -426,14 +426,13 @@ fn tab_scrolls_each_link_of_a_tall_paragraph_into_view() {
         let (_, y0, _, y1) = bounds(&link);
         assert!(y0 >= 0.0 && y1 <= 60.5, "{word} at {y0}–{y1}, in view");
     }
-    // Links wholly out of view are skipped, as buttons there are: from the last, Tab wraps to
-    // the first link still showing, not to "one", scrolled away above.
+    // Wrapping reaches the first link even when it has scrolled out of view.
     let (_, y1_one, ..) = bounds(&harness.get(Role::Link, "one").node);
     assert!(y1_one < 0.0, "one is out of view");
     harness.key(Key::Tab);
     harness.frame();
     let label = harness.focused().expect("a link has focus").name().unwrap().to_owned();
-    assert_ne!(label, "one");
+    assert_eq!(label, "one");
     let (_, y0, _, y1) = bounds(&harness.get(Role::Link, &label).node);
     assert!(y0 >= 0.0 && y1 <= 60.5, "{label} at {y0}–{y1}");
 }

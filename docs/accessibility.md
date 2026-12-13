@@ -39,10 +39,10 @@ A toast is announced politely, and one with the danger tone assertively, interru
 being read. What lies behind an open dialog is not shown to assistive technology.
 
 Everything a pointer reaches is reached from the keyboard. Tab and Shift + Tab move between
-widgets, and Enter or Space activates the one that has the focus. Radio buttons and toggle groups
-are a single Tab stop and move with the arrow keys. Escape closes a popup, and focus returns to
-what opened a dialog or a sheet when it closes. The focus ring shows only while the keyboard is
-in use.
+widgets in order, scrolling vertically to show the next one. Enter or Space activates the focused
+widget. Radio buttons and toggle groups are a single Tab stop and move with the arrow keys.
+Escape closes a popup, and focus returns to what opened a dialog or a sheet when it closes.
+The focus ring shows only while the keyboard is in use.
 
 ## 2. Naming what has no text
 

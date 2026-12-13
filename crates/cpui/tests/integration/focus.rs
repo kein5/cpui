@@ -499,3 +499,86 @@ fn a_secondary_press_on_a_part_is_one_on_the_widget() {
     harness.secondary_click_at(rect_center(harness.app.rect));
     assert!(harness.app.pressed);
 }
+
+struct ScrolledForm {
+    extra: bool,
+}
+
+impl App for ScrolledForm {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        ui.column().fill().children(|ui| {
+            ui.scroll().w_fill().h(150).children(|ui| {
+                ui.button("First");
+                ui.column().h(300).children(|_| {});
+                ui.button("Disabled").disabled(true);
+                ui.button("Skipped").tab_stop(false);
+                ui.column().h(0).overflow_hidden().children(|ui| {
+                    ui.button("Hidden");
+                });
+                if self.extra {
+                    ui.button("Inserted");
+                }
+                ui.button("Last");
+            });
+            ui.button("Outside");
+        });
+    }
+}
+
+#[test]
+fn tab_reveals_the_next_stop_across_a_gap_in_either_direction() {
+    let mut harness = window(ScrolledForm { extra: false });
+    harness.key(Key::Tab);
+    harness.frame();
+    assert_eq!(harness.focused().unwrap().name(), Some("First"));
+    assert!(harness.get(Role::Button, "Last").rect().y >= 150.0);
+    for (back, label) in [(false, "Last"), (true, "First")] {
+        harness.hold_shift(back);
+        harness.key(Key::Tab);
+        harness.frame();
+        let button = harness.focused().unwrap();
+        assert_eq!(button.name(), Some(label));
+        let rect = button.rect();
+        assert!(
+            rect.y >= 0.0 && rect.bottom() <= 150.0,
+            "{label} at {rect:?}"
+        );
+    }
+}
+
+#[test]
+fn tab_reaches_a_stop_added_below_the_viewport() {
+    let mut harness = window(ScrolledForm { extra: false });
+    harness.key(Key::Tab);
+    harness.app.extra = true;
+    for label in ["Inserted", "Last", "Outside"] {
+        harness.key(Key::Tab);
+        harness.frame();
+        assert_eq!(harness.focused().unwrap().name(), Some(label));
+    }
+}
+
+#[test]
+fn tab_stays_in_a_dialog_when_its_next_button_is_out_of_view() {
+    struct Dialog;
+    impl App for Dialog {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.button("Behind");
+            ui.open_dialog("form");
+            ui.dialog("form").children(|ui| {
+                ui.button("Start");
+                ui.column().h(500).children(|_| {});
+                ui.button("End");
+            });
+        }
+    }
+
+    let mut harness = window(Dialog);
+    harness.frame();
+    harness.click(Role::Button, "Start");
+    for label in ["End", "Start"] {
+        harness.key(Key::Tab);
+        harness.frame();
+        assert_eq!(harness.focused().unwrap().name(), Some(label));
+    }
+}

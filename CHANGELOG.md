@@ -14,6 +14,7 @@ All notable changes to CPUI are recorded here. The format follows [Keep a Change
 
 ### Fixed
 
+- Tab and Shift+Tab reach controls above or below a vertical scroll area’s viewport and scroll them into view. (#TBD)
 - An overlay anchored to a widget stays with it in the frame it scrolls, instead of lagging behind; scroll areas also no longer jump past either edge when a wheel glide reaches it. (#432)
 
 ### Changed

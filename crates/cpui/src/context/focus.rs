@@ -2,7 +2,7 @@
 
 use cpui_render::Rect;
 
-use super::Context;
+use super::{Context, ScrollState};
 use crate::id::Id;
 use crate::input::{Key, KeySet, Shortcut};
 use crate::layout::NONE;
@@ -170,7 +170,48 @@ impl Context {
         }
     }
 
-    /// Tab and Shift+Tab: cycles through visible focusables, within the modal dialog if any.
+    /// Checks whether `reveal_rect` could show this stop by scrolling vertically.
+    fn vertically_reachable(&self, node: u32, mut rect: Rect) -> bool {
+        let i = node as usize;
+        if rect.w <= 0.0 || rect.h <= 0.0 || self.clips[i].intersect(rect).w <= 0.0 {
+            return false;
+        }
+        let mut at = node;
+        let mut moved = false;
+        let (mut top, mut bottom) = (rect.y, rect.bottom());
+        while at != NONE {
+            let n = &self.tree.nodes[at as usize];
+            if n.style.clip {
+                if at != node
+                    && let Some(&(id, _, _)) =
+                        self.scrollers.iter().find(|&&(_, p, x)| p == at && !x)
+                    && let Some(state) = self.scroll.get(&id)
+                {
+                    let start = n.rect.y + n.style.padding.top;
+                    let dy = state.offset - state.reveal_offset(start, (rect.y, rect.h));
+                    rect.y += dy;
+                    top += dy;
+                    bottom += dy;
+                    moved |= dy != 0.0;
+                }
+                // An outer scroll cannot undo a clip inside it.
+                top = top.max(n.rect.y);
+                bottom = bottom.min(n.rect.bottom());
+                if bottom <= top {
+                    return false;
+                }
+            }
+            if n.float.is_some() {
+                // Overlays start a new clip at the window.
+                let window = self.tree.nodes[0].rect;
+                return moved && top < window.bottom() && bottom > window.y;
+            }
+            at = n.parent;
+        }
+        moved
+    }
+
+    /// Tab and Shift+Tab: cycles through reachable focusables, within the modal dialog if any.
     pub(super) fn move_focus(&mut self) {
         let floor = self.modal_floor();
         let (tree, clips, layers) = (&self.tree, &self.clips, &self.layers);
@@ -193,8 +234,10 @@ impl Context {
             let n = node as usize;
             let seen = clips[n].intersect(tree.nodes[n].rect);
             layers[n] >= floor
-                && (seen.w > 0.0 && seen.h > 0.0 || panned(n))
-                && self.link_shown(id, node)
+                && ((seen.w > 0.0 && seen.h > 0.0 || panned(n)) && self.link_shown(id, node)
+                    || self
+                        .focus_rect(id, node)
+                        .is_some_and(|r| self.vertically_reachable(node, r)))
         };
         let all = || self.focusables.iter().filter(reachable).map(|&(id, _)| id);
         let stops = || all().filter(|id| !self.tab_skipped.contains(id));
@@ -276,8 +319,6 @@ impl Context {
 
     /// Scrolls the scroll areas around `node` minimally to show `rect`, part of it.
     pub(super) fn reveal_rect(&mut self, node: u32, mut rect: Rect) {
-        /// Margin to the scroll area edge.
-        const MARGIN: f32 = 8.0;
         let mut parent = self.tree.nodes[node as usize].parent;
         while parent != NONE {
             let n = &self.tree.nodes[parent as usize];
@@ -289,24 +330,12 @@ impl Context {
                     continue;
                 };
                 let p = n.style.padding;
-                let len = state.viewport;
                 let (start, item) = if state.horizontal {
                     (n.rect.x + p.left, (rect.x, rect.w))
                 } else {
                     (n.rect.y + p.top, (rect.y, rect.h))
                 };
-                // Past the end scrolls back; if too big, align the start.
-                let before = item.0 - (start + MARGIN);
-                let after = item.0 + item.1 - (start + len - MARGIN);
-                let delta = if before < 0.0 {
-                    before
-                } else if after > 0.0 {
-                    after.min(before)
-                } else {
-                    0.0
-                };
-                let max = (state.extent - len).max(0.0);
-                let offset = (state.offset + delta).clamp(0.0, max);
+                let offset = state.reveal_offset(start, item);
                 let moved = offset - state.offset;
                 if moved != 0.0 {
                     state.offset = offset;
@@ -321,5 +350,24 @@ impl Context {
             }
             parent = n.parent;
         }
+    }
+}
+
+impl ScrollState {
+    fn reveal_offset(&self, start: f32, item: (f32, f32)) -> f32 {
+        const MARGIN: f32 = 8.0;
+        let len = self.viewport;
+        // Past the end scrolls back; if too big, align the start.
+        let before = item.0 - (start + MARGIN);
+        let after = item.0 + item.1 - (start + len - MARGIN);
+        let delta = if before < 0.0 {
+            before
+        } else if after > 0.0 {
+            after.min(before)
+        } else {
+            0.0
+        };
+        let max = (self.extent - len).max(0.0);
+        (self.offset + delta).clamp(0.0, max)
     }
 }
