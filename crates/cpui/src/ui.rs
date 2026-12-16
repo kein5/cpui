@@ -1031,8 +1031,9 @@ impl<'a> Ui<'a> {
         self.renderer.logical_size()
     }
 
-    /// Returns the combined [container scale](Container::scale), in window logical pixels per local
-    /// pixel. It excludes the display scale and window zoom.
+    /// Returns the combined [container scale](Container::scale).
+    ///
+    /// It gives window logical pixels per local pixel, excluding display scale and window zoom.
     ///
     /// # Examples
     ///

@@ -95,9 +95,11 @@ macro_rules! themed_corners {
 }
 
 impl<'u, 'a> Container<'u, 'a> {
-    /// Scales this container and its children uniformly, including fixed lengths, gaps and
-    /// offsets. Its scaled size takes space in the parent. Percentages and shares of free
-    /// space still refer to the available room. Use [offset](Self::offset) for translation.
+    /// Scales this container and its children uniformly.
+    ///
+    /// Fixed lengths, gaps and offsets scale together. The scaled size takes space in the
+    /// parent. Percentages and shares of free space still refer to the available room.
+    /// Use [offset](Self::offset) for translation.
     ///
     /// Nested factors multiply. The combined scale stays between 0.125 and 8. A nonpositive
     /// or non-finite factor acts as 1. An overlay starts at 1 unless scaled itself.

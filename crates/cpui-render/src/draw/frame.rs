@@ -352,6 +352,7 @@ impl Frame<'_> {
     }
 
     /// Replays local drawing at a multiple of the current scale, about the frame origin.
+    ///
     /// Physical clips and scroll shifts stay in place.
     ///
     /// # Examples
