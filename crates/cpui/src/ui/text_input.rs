@@ -630,7 +630,9 @@ impl Widget for TextInput<'_> {
         }
         let mut response = ui.respond(id);
         let theme = ui.ctx.theme;
-        let size = control.font(&theme);
+        // The editor works in window coordinates, including its caret and scrolling.
+        let zoom = ui.subtree_scale();
+        let size = control.font(&theme) * zoom;
         let face = if mono {
             Font::mono(size)
         } else {
@@ -639,8 +641,8 @@ impl Widget for TextInput<'_> {
         let metrics = ui.renderer.font_system().metrics(face);
         let line = (metrics.ascent + metrics.descent).ceil();
         let pad = (
-            control.padding(&theme) * 10.0 / 14.0,
-            ((control.height(&theme) - line) / 2.0).max(2.0),
+            control.padding(&theme) * 10.0 / 14.0 * zoom,
+            ((control.height(&theme) * zoom - line) / 2.0).max(2.0 * zoom),
         );
         let pad = if unframed { (0.0, 0.0) } else { pad };
         let multiline = rows.is_some();
@@ -965,7 +967,9 @@ impl Widget for TextInput<'_> {
         let hover = ui.ctx.animate(id, 0, f32::from(response.hovered || over_bar));
         let ring = ui.ctx.animate(id, 1, if focused { 1.0 } else { 0.0 });
         let invalid = ui.invalid;
-        let height = line + advance * (rows - 1) as f32;
+        // Only the style and decorations are declared in local pixels.
+        let height = (line + advance * (rows - 1) as f32) / zoom;
+        let pad = (pad.0 / zoom, pad.1 / zoom);
         // With the caret after the text.
         let min_width = match min_text > 0.0 {
             true => min_text + 2.0 * pad.0 + 2.0,
@@ -1009,7 +1013,7 @@ impl Widget for TextInput<'_> {
         });
         ui.ctx.composed = composed;
         let muted = theme.muted_foreground;
-        let glyph = size + 2.0;
+        let glyph = size / zoom + 2.0;
         if grouped {
             let outer = ui.open(framed(Style::row().gap(theme.spacing * 0.75)), Content::Box);
             if !disabled {

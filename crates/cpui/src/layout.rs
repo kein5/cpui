@@ -104,6 +104,8 @@ pub(crate) enum PairLayout {
 
 #[derive(Debug, Clone)]
 pub(crate) struct Node {
+    /// Window logical pixels per local pixel. Styles stay local until fitting begins.
+    pub(crate) scale: f32,
     pub(crate) style: Style,
     /// Leaf content size in logical pixels, without padding.
     pub(crate) content: (f32, f32),
@@ -180,8 +182,8 @@ impl Node {
 /// see [`Tree::drawn`].
 const SCROLL_BLOCK: i32 = 1 << 16;
 
-#[derive(Default)]
 pub(crate) struct Tree {
+    pub(crate) scale: f32,
     pub(crate) nodes: Vec<Node>,
     open: Vec<u32>,
     /// Where each node draws: its top left corner as if nothing scrolled, in logical pixels, and
@@ -205,8 +207,20 @@ struct PairWidths {
     gap: f32,
 }
 
+impl Default for Tree {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            nodes: Vec::new(),
+            open: Vec::new(),
+            drawn: Vec::new(),
+        }
+    }
+}
+
 impl Tree {
     pub(crate) fn clear(&mut self) {
+        self.scale = 1.0;
         self.nodes.clear();
         self.open.clear();
     }
@@ -227,6 +241,7 @@ impl Tree {
         let index = self.nodes.len() as u32;
         let parent = self.current();
         self.nodes.push(Node {
+            scale: self.scale,
             style,
             content: (0.0, 0.0),
             parent,
@@ -273,6 +288,8 @@ impl Tree {
 
     pub(crate) fn pinned(&mut self, style: Style, size: (f32, f32), pin: Pin) -> u32 {
         let index = self.leaf(style.w(size.0).h(size.1), (0.0, 0.0));
+        // Scrollbar geometry already comes from the window-space viewport.
+        self.nodes[index as usize].scale = 1.0;
         self.nodes[index as usize].pin = Some(pin);
         index
     }
@@ -372,6 +389,12 @@ impl Tree {
     /// Children follow parents, so reverse order is bottom-up.
     fn fit(&mut self, axis: Axis) {
         for i in (0..self.nodes.len()).rev() {
+            // Convert once, after builders have finished editing their styles. Text and
+            // other intrinsic sizes have already been measured in window pixels.
+            if axis == Axis::X && self.nodes[i].scale != 1.0 {
+                let node = &mut self.nodes[i];
+                node.style.scale_lengths(node.scale);
+            }
             let node = &self.nodes[i];
             let (pad, sizing, content) = match axis {
                 Axis::X => (

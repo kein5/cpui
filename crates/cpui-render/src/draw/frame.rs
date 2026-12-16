@@ -351,6 +351,34 @@ impl Frame<'_> {
         self.scale
     }
 
+    /// Replays local drawing at a multiple of the current scale, about the frame origin.
+    /// Physical clips and scroll shifts stay in place.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # cpui_render::doctest::frame(|frame| {
+    /// let scale = frame.scale();
+    /// frame.with_scale(2.0, |frame| assert_eq!(frame.scale(), scale * 2.0));
+    /// # });
+    /// ```
+    #[doc(hidden)]
+    pub fn with_scale(&mut self, factor: f32, paint: impl FnOnce(&mut Self)) {
+        if factor == 1.0 || !factor.is_finite() || factor <= 0.0 {
+            return paint(self);
+        }
+        let (scale, bounds) = (self.scale, self.bounds);
+        self.scale *= factor;
+        self.bounds = Rect::new(
+            bounds.x / factor,
+            bounds.y / factor,
+            bounds.w / factor,
+            bounds.h / factor,
+        );
+        paint(self);
+        (self.scale, self.bounds) = (scale, bounds);
+    }
+
     /// Draws a non-premultiplied RGBA image unscaled, top left at `(x, y)` (logical, rounded to
     /// physical pixels).
     ///

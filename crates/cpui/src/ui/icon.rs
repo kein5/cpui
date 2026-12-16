@@ -182,6 +182,7 @@ impl<'a> Ui<'a> {
         self.ctx.cmds.push(Cmd::Icon { name, rect, color });
         let cmds = start..self.ctx.cmds.len() as u32;
         let style = Style::default().w(size).h(size);
+        let size = size * self.subtree_scale();
         let element = Content::Drawing {
             cmds,
             size: (size, size),

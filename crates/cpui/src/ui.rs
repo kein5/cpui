@@ -1031,6 +1031,25 @@ impl<'a> Ui<'a> {
         self.renderer.logical_size()
     }
 
+    /// Returns the combined [container scale](Container::scale), in window logical pixels per local
+    /// pixel. It excludes the display scale and window zoom.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # cpui::doctest::show(move |ui| {
+    /// ui.row().scale(2.0).children(|ui| {
+    ///     let area = ui.canvas(100, 20).paint(|_| {});
+    ///     if let Some((x, _)) = ui.pointer() {
+    ///         let local_x = (x - area.rect().x) / ui.subtree_scale();
+    ///     }
+    /// });
+    /// # });
+    /// ```
+    pub fn subtree_scale(&self) -> f32 {
+        self.ctx.tree.scale
+    }
+
     /// Returns the display's scale: physical pixels per logical pixel, as [`Frame::scale`] gives
     /// while drawing. During layout it tells the size in pixels to prepare an image at, such as
     /// a diagram rendered in the background. It changes when the window moves to another
@@ -1186,6 +1205,18 @@ impl<'a> Ui<'a> {
         interactive: bool,
         f: impl FnOnce(&mut Ui<'a>) -> R,
     ) -> (R, Id, u32) {
+        self.scaled_float_layer(place, style, interactive, 1.0, f)
+    }
+
+    fn scaled_float_layer<R>(
+        &mut self,
+        place: impl Into<OverlayPlace>,
+        style: Style,
+        interactive: bool,
+        scale: f32,
+        f: impl FnOnce(&mut Ui<'a>) -> R,
+    ) -> (R, Id, u32) {
+        let outer = std::mem::replace(&mut self.ctx.tree.scale, scale);
         let id = self.next_id(Kind::Overlay);
         let OverlayPlace(place, widget) = place.into();
         self.ctx.track_overlay_anchor(place, widget);
@@ -1212,6 +1243,7 @@ impl<'a> Ui<'a> {
             self.single_line,
         ) = inherited;
         self.ctx.tree.close();
+        self.ctx.tree.scale = outer;
         (result, id, node)
     }
 
@@ -1992,7 +2024,8 @@ impl<'a> Ui<'a> {
     }
 
     fn leaf(&mut self, style: Style, content: (f32, f32), element: Content) -> u32 {
-        let node = self.ctx.tree.leaf(style, content);
+        let scale = self.subtree_scale();
+        let node = self.ctx.tree.leaf(style, (content.0 * scale, content.1 * scale));
         self.ctx.elements.push(element);
         debug_assert_eq!(self.ctx.elements.len(), self.ctx.tree.nodes.len());
         debug_assert_ne!(node, NONE);
@@ -2025,16 +2058,19 @@ impl<'a> Ui<'a> {
     fn text_node(&mut self, spec: TextSpec) -> u32 {
         let TextSpec {
             ref text,
-            font: face,
+            font: mut face,
             wrap,
             shrink,
             ..
         } = spec;
+        let scale = self.subtree_scale();
+        face.size *= scale;
+        face.letter_spacing *= scale;
         let ctx = &mut *self.ctx;
         let s = &ctx.strings[text.start as usize..text.end as usize];
         let width = |s: &str| self.renderer.font_system().measure(face, s);
         let m = self.renderer.font_system().metrics(face);
-        let metrics = LineBox::new(&m, face.size, spec.line_height);
+        let metrics = LineBox::new(&m, face.size, spec.line_height.map(|h| h * scale));
         // Minimum width: the widest unbreakable unit when wrapping, the ellipsis when truncating.
         let (content, min) = if wrap {
             let (w, min) = ctx.labels.widths(face, s, || {

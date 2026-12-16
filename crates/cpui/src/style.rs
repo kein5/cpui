@@ -2122,6 +2122,52 @@ impl Style {
         }
     }
 
+    /// Converts lengths to window pixels, leaving ratios and flex weights alone.
+    pub(crate) fn scale_lengths(&mut self, scale: f32) {
+        for size in [&mut self.width, &mut self.height] {
+            if let Sizing::Fixed(length) = size {
+                *length *= scale;
+            }
+        }
+        self.min_width *= scale;
+        self.max_width *= scale;
+        self.min_height *= scale;
+        self.max_height *= scale;
+        self.gap *= scale;
+        self.column_min *= scale;
+        self.offset.0 *= scale;
+        self.offset.1 *= scale;
+        for edges in [&mut self.padding, &mut self.margin] {
+            edges.left *= scale;
+            edges.right *= scale;
+            edges.top *= scale;
+            edges.bottom *= scale;
+        }
+        for length in [
+            &mut self.gap_x,
+            &mut self.gap_y,
+            &mut self.inset.left,
+            &mut self.inset.right,
+            &mut self.inset.top,
+            &mut self.inset.bottom,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *length *= scale;
+        }
+        self.radius = self.radius.map(|r| r * scale);
+        for (width, _) in [&mut self.border, &mut self.ring].into_iter().flatten() {
+            *width *= scale;
+        }
+        if let Some(shadow) = &mut self.shadow {
+            shadow.blur *= scale;
+            shadow.offset *= scale;
+            self.shadow_offset_x *= scale;
+            self.shadow_spread *= scale;
+        }
+    }
+
     /// Whether an outer decoration prevents treating this box as a plain fill.
     pub(crate) fn has_outset(&self) -> bool {
         self.ring.is_some_and(|(w, _)| w > 0.0) || self.visible_shadow().is_some()

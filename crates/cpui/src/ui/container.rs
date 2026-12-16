@@ -36,6 +36,7 @@ pub struct Container<'u, 'a> {
     ui: &'u mut Ui<'a>,
     style: Style,
     mode: Mode,
+    scale: f32,
     disabled: bool,
     text_color: Option<Color>,
     text_size: Option<f32>,
@@ -94,11 +95,44 @@ macro_rules! themed_corners {
 }
 
 impl<'u, 'a> Container<'u, 'a> {
+    /// Scales this container and its children uniformly, including fixed lengths, gaps and
+    /// offsets. Its scaled size takes space in the parent. Percentages and shares of free
+    /// space still refer to the available room. Use [offset](Self::offset) for translation.
+    ///
+    /// Nested factors multiply. The combined scale stays between 0.125 and 8. A nonpositive
+    /// or non-finite factor acts as 1. An overlay starts at 1 unless scaled itself.
+    ///
+    /// Text is measured and drawn at the scaled size. Pointer positions, response rectangles,
+    /// drag distances, scroll offsets and custom areas drawn in [`App::paint`](crate::App::paint)
+    /// stay in window coordinates. Canvas drawing uses local pixels. Scrollbars keep their
+    /// window size. Widgets that calculate lengths from window rectangles, such as virtual
+    /// lists and tables, should stay outside the scaled container.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # cpui::doctest::show(move |ui| {
+    /// ui.column().scale(1.5).w(160).gap(4).children(|ui| {
+    ///     ui.text("Node");
+    ///     ui.button("Connect");
+    /// });
+    /// # });
+    /// ```
+    pub fn scale(mut self, factor: f32) -> Self {
+        self.scale = if factor.is_finite() && factor > 0.0 {
+            factor
+        } else {
+            1.0
+        };
+        self
+    }
+
     fn new(ui: &'u mut Ui<'a>, style: Style, mode: Mode) -> Container<'u, 'a> {
         Container {
             ui,
             style,
             mode,
+            scale: 1.0,
             disabled: false,
             text_color: None,
             text_size: None,
@@ -1132,6 +1166,10 @@ impl<'u, 'a> Container<'u, 'a> {
         ui.text_size = self.text_size.or(ui.text_size);
         ui.line_height = self.line_height.or(ui.line_height);
         ui.font = self.font.over(ui.font);
+        let outer_scale = ui.subtree_scale();
+        if !matches!(self.mode, Mode::Overlay(_)) {
+            ui.ctx.tree.scale = (outer_scale * self.scale).clamp(0.125, 8.0);
+        }
         let states = !(self.hover.is_empty() && self.active.is_empty() && self.focus.is_empty());
         let (result, response) = match self.mode {
             Mode::Plain => {
@@ -1192,10 +1230,12 @@ impl<'u, 'a> Container<'u, 'a> {
                 )
             }
             Mode::Overlay(place) => {
-                let (result, id, _) = ui.float_layer(place, self.style, true, f);
+                let (result, id, _) =
+                    ui.scaled_float_layer(place, self.style, true, self.scale.clamp(0.125, 8.0), f);
                 (result, ui.respond(id))
             }
         };
+        ui.ctx.tree.scale = outer_scale;
         ui.disabled = disabled;
         (
             ui.text_color,

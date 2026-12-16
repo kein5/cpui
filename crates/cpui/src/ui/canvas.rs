@@ -634,6 +634,7 @@ impl Canvas<'_, '_> {
             (response.focused, response.ring) = ui.take_focus(id, self.keys);
         }
         let size = ui.ctx.full_rect_of(id).map_or((0.0, 0.0), |r| (r.w, r.h));
+        let scale = ui.subtree_scale();
         let start = ui.ctx.cmds.len() as u32;
         let ctx = &mut *ui.ctx;
         let (cmds, strings, paths, replay_path, theme) = (
@@ -651,7 +652,7 @@ impl Canvas<'_, '_> {
             replay_path,
             renderer: ui.renderer,
             theme,
-            size,
+            size: (size.0 / scale, size.1 / scale),
             response,
             opaque: false,
             ime: ime.then_some(&ctx.input),
@@ -673,7 +674,9 @@ impl Canvas<'_, '_> {
         }
         if ime {
             // Without a caret, candidates open at the canvas.
-            let caret = caret.unwrap_or(Rect::new(0.0, 0.0, size.0, size.1));
+            let caret = caret.map_or(Rect::new(0.0, 0.0, size.0, size.1), |r| {
+                Rect::new(r.x * scale, r.y * scale, r.w * scale, r.h * scale)
+            });
             ui.ctx.ime = Some(ImeTarget { id, node, caret });
         }
         let described = self.role.is_some()

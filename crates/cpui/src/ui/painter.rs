@@ -47,7 +47,7 @@ pub struct Painter<'p> {
 }
 
 impl<'p> Painter<'p> {
-    /// Returns the canvas size from last frame's layout, zero in the first frame.
+    /// Returns the canvas size in local pixels from last frame, zero in the first frame.
     ///
     /// The canvas is redrawn when the size changes.
     ///

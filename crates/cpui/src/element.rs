@@ -113,10 +113,10 @@ pub(crate) enum Content {
 
 impl Content {
     /// How far glyphs taller than their lines reach past the node.
-    pub(crate) fn overflow(&self) -> f32 {
+    pub(crate) fn overflow(&self, scale: f32) -> f32 {
         match self {
             Content::Text { metrics, .. } | Content::Rich { metrics, .. } => metrics.overflow(),
-            Content::Switch { .. } => 2.0,
+            Content::Switch { .. } => 2.0 * scale,
             _ => 0.0,
         }
     }

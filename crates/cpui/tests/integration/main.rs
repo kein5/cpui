@@ -64,6 +64,7 @@ mod states;
 mod steps;
 mod stick_to_end;
 mod submenu;
+mod subtree_scale;
 mod table_selection;
 mod theme;
 mod toggle;

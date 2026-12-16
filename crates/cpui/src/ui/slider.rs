@@ -285,7 +285,7 @@ impl<N: Num> Widget for Slider<'_, N> {
         if before.pressed
             && let Some((x, _)) = ui.ctx.input.pointer
         {
-            value = value_at(x, before.last_rect, (lo, hi), step);
+            value = value_at(x, before.last_rect, ui.subtree_scale(), (lo, hi), step);
         }
         let t = fraction_of(value, lo, hi);
         let hover = ui.ctx.fade(id, 0, before.hovered || before.pressed, 1.0);
@@ -463,7 +463,7 @@ impl<N: Num> Widget for RangeSlider<'_, N> {
         let pointer = ui.ctx.input.pointer.map(|(x, _)| x);
         let rect = before.last_rect;
         if pressing && let Some(x) = pointer {
-            let at = position_at(x, rect);
+            let at = position_at(x, rect, ui.subtree_scale());
             let (low, high) = (fraction_of(low, lo, hi), fraction_of(high, lo, hi));
             let (to_low, to_high) = ((at - low).abs(), (high - at).abs());
             let grab_high = to_high < to_low || (to_high == to_low && at > high);
@@ -489,7 +489,7 @@ impl<N: Num> Widget for RangeSlider<'_, N> {
         if before.pressed
             && let Some(x) = pointer
         {
-            let value = value_at(x, rect, (lo, hi), step);
+            let value = value_at(x, rect, ui.subtree_scale(), (lo, hi), step);
             if grab_high {
                 high = value.clamp_to(low, hi);
             } else {
@@ -583,8 +583,8 @@ fn nudged<N: Num>(ui: &Ui<'_>, mut value: N, (lo, hi): (N, N), step: Option<N>) 
 }
 
 /// The value at pointer `x` on the slider `rect`, snapped to the step.
-fn value_at<N: Num>(x: f32, rect: Rect, (lo, hi): (N, N), step: Option<N>) -> N {
-    let at = position_at(x, rect);
+fn value_at<N: Num>(x: f32, rect: Rect, scale: f32, (lo, hi): (N, N), step: Option<N>) -> N {
+    let at = position_at(x, rect, scale);
     if at <= 0.0 {
         lo
     } else if at >= 1.0 {
@@ -614,8 +614,9 @@ fn slider_height(height: impl Length) -> f32 {
     }
 }
 
-fn position_at(x: f32, rect: Rect) -> f32 {
-    ((x - rect.x - THUMB / 2.0) / (rect.w - THUMB).max(1.0)).clamp(0.0, 1.0)
+fn position_at(x: f32, rect: Rect, scale: f32) -> f32 {
+    let thumb = THUMB * scale;
+    ((x - rect.x - thumb / 2.0) / (rect.w - thumb).max(scale)).clamp(0.0, 1.0)
 }
 
 /// The position (0–1) of `value`; 0 for an empty or unbounded range.

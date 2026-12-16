@@ -137,6 +137,12 @@ Buttons, selects and text fit their content. Set `.w(…)` or `.w_fill()` for a 
   stays whole while the path beside it is truncated.
 - `.offset(x, y)` shifts an element from the position its container assigns, without moving
   other elements. Use it for a badge that extends past a corner.
+- `.scale(1.5)` on a container makes it and its children 50% larger. A width of 100
+  takes 150 logical pixels and an offset of 4 moves it by 6. Nested scales multiply.
+  Text is measured at the new size. Pointer positions and response rectangles stay in
+  window coordinates. Divide their difference by `ui.subtree_scale()` to get a point
+  in a canvas. Overlays start at window scale. Keep virtual lists and tables
+  outside the scaled container because they use window lengths to size their children.
 
 ```rust
 use cpui::Ui;

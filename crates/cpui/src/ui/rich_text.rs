@@ -909,16 +909,20 @@ impl<K> Widget for RichText<K> {
         }
         let ctx = &mut *ui.ctx;
         let theme = ctx.theme;
+        let scale = ctx.tree.scale;
+        let size = self.size * scale;
         let runs = self.runs.start as usize..self.runs.end as usize;
         for run in &mut ctx.runs[runs.clone()] {
             if disabled {
                 (run.hover, run.pressed, run.ring) = (0.0, false, 0.0);
             }
-            run.look = look(run, &theme, self.size, self.color, self.font);
+            run.look = look(run, &theme, size, self.color, self.font);
+            run.look.pad *= scale;
+            run.look.radius *= scale;
             run.look.font.tabular_nums = run.tabular_nums.unwrap_or(self.tabular_nums);
         }
         let fonts = ui.renderer.font_system();
-        let face = Font::ui(self.size);
+        let face = Font::ui(size);
         let s = &ctx.strings[self.text.start as usize..self.text.end as usize];
         let mut widths = RunWidths {
             fonts,
@@ -927,7 +931,7 @@ impl<K> Widget for RichText<K> {
             font: face,
         };
         let m = fonts.metrics(face);
-        let metrics = LineBox::new(&m, self.size, self.line_height);
+        let metrics = LineBox::new(&m, size, self.line_height.map(|h| h * scale));
         // Minimum width: the widest unbreakable part when wrapping, the ellipsis when truncating.
         let (content, min) = if self.wrap {
             let (w, min) = crate::wrap::measure(s, widths);

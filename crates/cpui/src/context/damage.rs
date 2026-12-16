@@ -445,7 +445,7 @@ impl Context {
     pub(crate) fn reach(&self, i: usize, pad: f32) -> Rect {
         let node = &self.tree.nodes[i];
         let ring = node.style.ring.map_or(0.0, |(w, _)| w.max(0.0));
-        let mut out = ring + pad + self.elements[i].overflow();
+        let mut out = ring + pad + self.elements[i].overflow(node.scale);
         let mut r = node.rect;
         // Squeezed text still draws all lines: size by content.
         if let Content::Text { .. } | Content::Rich { .. } = self.elements[i] {
@@ -591,7 +591,7 @@ impl Context {
             }
             Content::Radio { on, hover } => (8u8, on.to_bits(), hover.to_bits()).hash(&mut h),
             Content::Drawing { cmds, .. } => {
-                5u8.hash(&mut h);
+                (5u8, node.scale.to_bits()).hash(&mut h);
                 for cmd in &self.cmds[cmds.start as usize..cmds.end as usize] {
                     hash_cmd(cmd, &self.strings, &mut h);
                 }

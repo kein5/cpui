@@ -923,3 +923,17 @@ fn absolute_children_take_no_space_and_sit_by_their_insets() {
     assert_eq!(rect(&t, cover), (0.0, 0.0, 60.0, 40.0));
     assert_eq!(rect(&t, centered), (25.0, 15.0, 10.0, 10.0));
 }
+
+#[test]
+fn subtree_scale_preserves_percentages_and_flex_shares() {
+    let mut t = Tree::default();
+    t.open(Style::column().w(320));
+    t.scale = 2.0;
+    let row = t.open(Style::row().w_fill().p(5).gap(5));
+    let a = t.leaf(Style::default().w(Sizing::Percent(0.5)).h(20), (0.0, 0.0));
+    let b = t.leaf(Style::default().w_fill().h(20), (0.0, 0.0));
+    t.layout();
+    assert_eq!(rect(&t, row), (0.0, 0.0, 320.0, 60.0));
+    assert_eq!(rect(&t, a), (10.0, 10.0, 150.0, 40.0));
+    assert_eq!(rect(&t, b), (170.0, 10.0, 140.0, 40.0));
+}

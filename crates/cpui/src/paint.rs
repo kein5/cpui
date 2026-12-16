@@ -243,6 +243,10 @@ fn paint_node<A: App>(
         decorate(frame, style, drawn, clip, inside);
     }
 
+    // Replay local geometry (including paths and stroke widths) at its effective scale.
+    // Text, images and custom areas below already use window coordinates.
+    let scale = ctx.tree.nodes[i].scale;
+    let local = |r: Rect| Rect::new(r.x / scale, r.y / scale, r.w / scale, r.h / scale);
     let inner = ctx.tree.nodes[i].content_in(rect);
     match &ctx.elements[i] {
         Content::Box | Content::Rule => {}
@@ -494,20 +498,41 @@ fn paint_node<A: App>(
             checked,
             mixed,
             hover,
-        } => check(frame, theme, rect, clip, (*checked, *mixed, *hover)),
-        Content::Radio { on, hover } => radio(frame, theme, rect, clip, *on, *hover),
+        } => frame.with_scale(scale, |frame| {
+            check(
+                frame,
+                theme,
+                local(rect),
+                local(clip),
+                (*checked, *mixed, *hover),
+            )
+        }),
+        Content::Radio { on, hover } => frame.with_scale(scale, |frame| {
+            radio(frame, theme, local(rect), local(clip), *on, *hover)
+        }),
         Content::Switch {
             on,
             hover,
             press,
             thumb,
-        } => switch(frame, theme, rect, clip, (*on, *hover, *press), *thumb),
-        Content::Drawing { cmds, .. } => {
+        } => frame.with_scale(scale, |frame| {
+            switch(
+                frame,
+                theme,
+                local(rect),
+                local(clip),
+                (*on, *hover, *press),
+                *thumb,
+            )
+        }),
+        Content::Drawing { cmds, .. } => frame.with_scale(scale, |frame| {
+            let rect = local(rect);
+            let visible = local(visible);
             let paths = (&ctx.paths, ctx.replay_path);
             for cmd in &ctx.cmds[cmds.start as usize..cmds.end as usize] {
                 replay(frame, cmd, &ctx.strings, paths, (rect.x, rect.y), visible);
             }
-        }
+        }),
         Content::Image(bitmap) => {
             // Drawn smaller, the copy averaged to the size.
             let bitmap = ctx.images.get(bitmap, inner, ctx.scale).unwrap_or(bitmap);
