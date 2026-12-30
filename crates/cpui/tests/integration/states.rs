@@ -273,3 +273,47 @@ fn turning_off_feedback_motion_settles_controls_and_stops_repainting() {
     harness.ctx.set_theme(Theme::light());
     assert!(harness.leave().repaint, "hover fades out again");
 }
+
+struct Download(Option<f64>);
+
+impl App for Download {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        ui.spinner();
+        ui.button("Save").loading(self.0.is_none());
+        ui.progress(self.0).w(120);
+        ui.progress_ring(self.0);
+        ui.skeleton().w(100);
+    }
+}
+
+#[test]
+fn loading_pauses_only_when_requested_and_resumes_on_focus() {
+    assert!(!cpui::Options::default().pause_loading_when_unfocused);
+    let mut h = Harness::with(Setup::new().size(240, 260).motion(true), Download(None));
+    h.ctx.set_window_focused(false);
+    let running = h.frame();
+    assert!(running.repaint && running.wake.is_some());
+
+    h.ctx.set_pause_loading_when_unfocused(true);
+    h.frame();
+    let still = h.snapshot().pixels.clone();
+    let paused = h.advance(Duration::from_millis(250));
+    assert!(!paused.repaint && paused.wake.is_none());
+    assert!(h.snapshot().pixels == still);
+
+    h.app.0 = Some(0.75);
+    h.frame();
+    h.settle();
+    assert!(h.snapshot().pixels != still);
+    assert!(h.output().wake.is_none());
+
+    h.ctx.set_window_focused(true);
+    let resumed = h.frame();
+    assert!(resumed.repaint && resumed.wake.is_some());
+    h.ctx.set_theme(Theme {
+        motion: 0.0,
+        ..Theme::light()
+    });
+    let stopped = h.frame();
+    assert!(!stopped.repaint && stopped.wake.is_none());
+}

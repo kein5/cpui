@@ -485,7 +485,8 @@ impl<'a> Ui<'a> {
         // It turns a spoke at a time, and between two the picture does not change.
         let step = Duration::from_secs_f32(1.0 / (TURNS_PER_SECOND * SPOKES as f32));
         let steps = u32::try_from(self.elapsed().as_nanos() / step.as_nanos()).unwrap_or(0);
-        let head = steps as usize % SPOKES;
+        let paused = self.ctx.loading_paused();
+        let head = if paused { 0 } else { steps as usize % SPOKES };
         self.canvas(size, size).decoration().paint(|p| {
             let c = size / 2.0;
             for i in 0..SPOKES {
@@ -503,7 +504,7 @@ impl<'a> Ui<'a> {
             }
         });
         // A covered window is drawn again once it shows.
-        if !self.ctx.covered {
+        if !paused && !self.ctx.covered {
             self.ctx.turn_at(self.ctx.epoch + step * steps.saturating_add(1));
         }
     }

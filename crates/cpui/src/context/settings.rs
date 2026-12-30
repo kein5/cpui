@@ -395,6 +395,26 @@ impl Context {
         self.window_maximized = maximized;
     }
 
+    /// Sets whether loading animations pause when the window loses focus. Off by default.
+    /// Hosts should draw a frame on each focus change.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use cpui::{Context, Theme};
+    ///
+    /// let mut ctx = Context::new(Theme::light());
+    /// ctx.set_pause_loading_when_unfocused(true);
+    /// ctx.set_window_focused(false);
+    /// ```
+    pub fn set_pause_loading_when_unfocused(&mut self, pause: bool) {
+        self.pause_loading_when_unfocused = pause;
+    }
+
+    pub(crate) fn loading_paused(&self) -> bool {
+        self.pause_loading_when_unfocused && (!self.window_focused || self.theme.motion <= 0.0)
+    }
+
     /// Sets whether the window has the keyboard, which
     /// [`Ui::window_focused`](crate::Ui::window_focused) returns; `true` until set. A host sets
     /// it when the window opens and whenever it gains or loses focus. A window in the back sees

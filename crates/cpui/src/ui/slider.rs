@@ -363,6 +363,9 @@ fn eased(ui: &mut Ui<'_>, fraction: Option<f64>) -> f32 {
 
 /// How far round the moving part of work of unknown length is, from 0 to 1.
 fn turn(ui: &mut Ui<'_>) -> f32 {
+    if ui.ctx.loading_paused() {
+        return 0.5;
+    }
     ui.ctx.repaint = true;
     let elapsed = ui.ctx.now().saturating_duration_since(ui.ctx.epoch);
     (elapsed.as_secs_f64() / f64::from(SWEEP_SECONDS)).fract() as f32

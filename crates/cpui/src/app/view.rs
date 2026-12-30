@@ -312,6 +312,7 @@ impl View {
         ctx.set_locale(locale);
         ctx.set_text_scale(text_scale);
         ctx.set_zoom(zoom);
+        ctx.set_pause_loading_when_unfocused(options.pause_loading_when_unfocused);
         ctx.set_waker(waker);
         let desktop = !MOBILE && !cfg!(target_arch = "wasm32");
         let hidden = desktop && !options.visible;

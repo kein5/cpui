@@ -702,6 +702,9 @@ are drawn.
   of your own clear of them with `ui.title_bar_insets()`, and give it `.drag_window()`: dragging
   its empty space moves the window, and a double click there does what it does on the title bar.
   A side or top sheet opens below the buttons where it would be under them.
+- `Options::pause_loading_when_unfocused(true)` keeps spinners, loading buttons, indeterminate
+  bars and rings, and skeletons still while another window has focus. Progress values still
+  update. By default these animations continue in the background.
 - `Options::decorations(false)` opens a window without the system's title bar and border, for
   a bar of your own or an overlay. To switch back and forth, call `ui.set_decorations(system_bar)`
   each frame. CPUI asks the system only when the setting changes, and a change asked for while

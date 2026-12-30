@@ -1582,7 +1582,7 @@ impl<'a> Ui<'a> {
     pub fn skeleton(&mut self) -> Container<'_, 'a> {
         let t = self.ctx.theme;
         // Between full and half strength and back, every two seconds.
-        let strength = if t.motion_enabled(MotionEffect::Feedback) {
+        let strength = if !self.ctx.loading_paused() && t.motion_enabled(MotionEffect::Feedback) {
             let elapsed = (self.elapsed().as_secs_f64() % 2.0) as f32;
             self.ctx.repaint = true;
             0.75 + 0.25 * (elapsed * std::f32::consts::PI).cos()
