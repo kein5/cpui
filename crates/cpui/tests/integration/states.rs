@@ -252,28 +252,6 @@ fn turning_off_scroll_motion_keeps_hover_and_focus_fading() {
     assert_eq!(edge(&harness), 0xff0000);
 }
 
-struct Button;
-
-impl App for Button {
-    fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.button("Button");
-    }
-}
-
-#[test]
-fn turning_off_feedback_motion_settles_controls_and_stops_repainting() {
-    let setup = Setup::new().size(300, 200).motion(true);
-    let mut harness = Harness::with(setup, Button);
-    assert!(harness.hover(Role::Button, "Button").repaint, "hover fades");
-    harness
-        .ctx
-        .set_theme(Theme::light().with_motion_effect(MotionEffect::Feedback, false));
-    assert!(!harness.frame().repaint, "hover settles at once");
-    // Turning it back on restores the fade.
-    harness.ctx.set_theme(Theme::light());
-    assert!(harness.leave().repaint, "hover fades out again");
-}
-
 #[derive(Default)]
 struct Zoom {
     count: u32,
@@ -373,4 +351,26 @@ fn repeat_on_hold_activates_once_for_an_accessibility_click() {
     h.frame();
     h.advance(Duration::from_secs(1));
     assert_eq!(h.app.count, 1);
+}
+
+struct Button;
+
+impl App for Button {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        ui.button("Button");
+    }
+}
+
+#[test]
+fn turning_off_feedback_motion_settles_controls_and_stops_repainting() {
+    let setup = Setup::new().size(300, 200).motion(true);
+    let mut harness = Harness::with(setup, Button);
+    assert!(harness.hover(Role::Button, "Button").repaint, "hover fades");
+    harness
+        .ctx
+        .set_theme(Theme::light().with_motion_effect(MotionEffect::Feedback, false));
+    assert!(!harness.frame().repaint, "hover settles at once");
+    // Turning it back on restores the fade.
+    harness.ctx.set_theme(Theme::light());
+    assert!(harness.leave().repaint, "hover fades out again");
 }
