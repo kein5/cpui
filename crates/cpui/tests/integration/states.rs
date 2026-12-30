@@ -273,3 +273,104 @@ fn turning_off_feedback_motion_settles_controls_and_stops_repainting() {
     harness.ctx.set_theme(Theme::light());
     assert!(harness.leave().repaint, "hover fades out again");
 }
+
+#[derive(Default)]
+struct Zoom {
+    count: u32,
+    disabled: bool,
+    loading: bool,
+    ordinary: bool,
+}
+
+impl App for Zoom {
+    fn ui(&mut self, ui: &mut Ui<'_>) {
+        let response = ui
+            .button("Zoom in")
+            .when(!self.ordinary, |button| button.repeat_on_hold())
+            .disabled(self.disabled)
+            .loading(self.loading)
+            .response();
+        assert_eq!(response.clicked(), response.clicks() != 0);
+        self.count += response.clicks();
+    }
+}
+
+#[test]
+fn repeat_on_hold_follows_stepper_timing_and_suppresses_the_release() {
+    let mut h = sized(Zoom::default(), 240.0, 120.0);
+    let at = h.get(Role::Button, "Zoom in").center();
+    h.press_at(at);
+    assert_eq!(h.app.count, 1);
+    h.advance(Duration::from_millis(399));
+    assert_eq!(h.app.count, 1);
+    h.advance(Duration::from_millis(81));
+    assert_eq!(h.app.count, 3);
+    h.move_to((180.0, 90.0));
+    assert!(h.output().wake.is_none());
+    h.advance(Duration::from_secs(2));
+    assert_eq!(h.app.count, 3);
+    h.move_to(at);
+    assert_eq!(h.app.count, 4);
+    h.release();
+    assert_eq!(h.app.count, 4);
+    assert!(h.output().wake.is_none());
+
+    h.app.ordinary = true;
+    h.press_at(at);
+    h.advance(Duration::from_secs(1));
+    assert_eq!(h.app.count, 4);
+    h.release();
+    assert_eq!(h.app.count, 5);
+}
+
+#[test]
+fn repeat_on_hold_cancels_when_disabled_loading_or_unfocused() {
+    for mode in 0..3 {
+        let mut h = sized(Zoom::default(), 240.0, 120.0);
+        let at = h.get(Role::Button, "Zoom in").center();
+        h.press_at(at);
+        match mode {
+            0 => h.app.disabled = true,
+            1 => h.app.loading = true,
+            _ => h.ctx.set_window_focused(false),
+        }
+        h.frame();
+        h.app.disabled = false;
+        h.app.loading = false;
+        h.ctx.set_window_focused(true);
+        h.advance(Duration::from_secs(1));
+        h.release_at(at);
+        assert_eq!(h.app.count, 1, "mode {mode}");
+    }
+}
+
+#[test]
+fn repeat_on_hold_keeps_keyboard_and_touch_clicks_single() {
+    let mut h = sized(Zoom::default(), 240.0, 120.0);
+    h.key(cpui::Key::Tab);
+    h.key(cpui::Key::Enter);
+    assert_eq!(h.app.count, 1);
+    let at = h.get(Role::Button, "Zoom in").center();
+    h.ctx.input.touch = true;
+    h.press_at(at);
+    h.advance(Duration::from_secs(1));
+    assert_eq!(h.app.count, 1);
+    h.release_at(at);
+    assert_eq!(h.app.count, 2);
+}
+
+#[test]
+fn repeat_on_hold_activates_once_for_an_accessibility_click() {
+    use cpui::accesskit::{Action, ActionRequest, TreeId};
+    let mut h = sized(Zoom::default(), 240.0, 120.0);
+    let target_node = h.get(Role::Button, "Zoom in").id;
+    assert!(h.ctx.accessibility_action(ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node,
+        data: None,
+    }));
+    h.frame();
+    h.advance(Duration::from_secs(1));
+    assert_eq!(h.app.count, 1);
+}

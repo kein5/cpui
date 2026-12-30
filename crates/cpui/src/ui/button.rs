@@ -66,6 +66,7 @@ pub struct Button {
     icon_end: Option<IconSource>,
     icon_only: bool,
     loading: bool,
+    repeat_on_hold: bool,
     focusable_when_disabled: bool,
     /// The action triggered on click and its first key.
     action: Option<(ActionKey, Option<Shortcut>)>,
@@ -101,6 +102,7 @@ impl<'a> Ui<'a> {
             icon_end: None,
             icon_only: false,
             loading: false,
+            repeat_on_hold: false,
             focusable_when_disabled: false,
             action: None,
         };
@@ -296,6 +298,26 @@ impl Element<'_, '_, Button> {
         self.with(|b| b.icon_only = true)
     }
 
+    /// Clicks on mouse press, then repeats after 400 ms and every 80 ms while held over
+    /// the button. Releasing adds no click. A late frame produces at most one repeat.
+    ///
+    /// Touch still clicks on release so a scroll can start on the button. Keyboard and
+    /// accessibility activation still count as a single click.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # let mut zoom = 100;
+    /// # cpui::doctest::show(move |ui| {
+    /// if ui.button("Zoom in").repeat_on_hold().clicked() {
+    ///     zoom += 10;
+    /// }
+    /// # });
+    /// ```
+    pub fn repeat_on_hold(self) -> Self {
+        self.with(|b| b.repeat_on_hold = true)
+    }
+
     /// While `loading`, shows a spinner in place of the icon and ignores clicks.
     ///
     /// # Examples
@@ -375,6 +397,17 @@ impl Widget for Button {
         } else {
             ui.take_focus(id, KeySet::ACTIVATE)
         };
+        if self.repeat_on_hold {
+            // Re-enabling a button during the same press must not start a second hold.
+            if disabled && ui.ctx.active == Some(id) {
+                ui.ctx.active = None;
+            }
+            let click = super::number::stepper_steps(ui, &response);
+            response.clicked = click;
+            response.clicks = u32::from(click);
+            // Timer wakes have no input to trigger a second pass on their own.
+            ui.ctx.settle |= click && response.pressed;
+        }
         if !disabled && ui.activated(focused) {
             response.activate();
         }
